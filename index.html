@@ -47,14 +47,6 @@
   .reset-link{position:fixed; left:0; right:0; bottom:calc(18px + env(safe-area-inset-bottom));
     text-align:center; font-size:12px; color:#b7bcc4; text-decoration:underline; cursor:pointer;}
 
-  .load-error{width:100%; max-width:340px; margin:-10px 0 24px; padding:14px 16px; border-radius:14px;
-    background:#fdecea; color:var(--red); font-size:13px; font-weight:700; line-height:1.6; display:none;}
-  .load-error.show{display:block;}
-
-  .vocab-top{width:100%; max-width:340px; display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;}
-  .home-btn{background:#fff; border:1px solid var(--border); border-radius:20px; padding:8px 16px;
-    font-size:14px; font-weight:800; color:var(--muted);}
-  .vocab-cat{font-size:14px; font-weight:800; color:var(--muted);}
   .pool-bar{width:100%; max-width:340px; display:flex; gap:6px; margin-bottom:18px; font-size:12px;}
   .pool-chip{flex:1; text-align:center; padding:7px 2px; border-radius:10px; background:#fff;
     border:1px solid var(--border); font-weight:700; color:var(--muted); line-height:1.3;}
@@ -67,7 +59,7 @@
   .card{width:100%; height:100%; background:#fff; border-radius:25px;
     box-shadow:0 6px 20px rgba(0,0,0,.07); display:flex; flex-direction:column;
     justify-content:center; align-items:center; padding:28px 26px; cursor:pointer;}
-  
+
   .slot{width:100%; position:relative; display:flex; align-items:center; justify-content:center; text-align:center;}
   .slot-word{height:100px;}
   .slot-def{height:176px;}
@@ -108,16 +100,14 @@
       <div class="home-stat">全体<b id="h-total">0</b></div>
     </div>
 
-    <div class="load-error" id="load-error"></div>
-
     <div class="cat-list">
-      <button class="cat-btn st disabled" id="cat-st" onclick="startVocab('ストラテジ')">
+      <button class="cat-btn st disabled" id="cat-st" onpointerdown="startVocab('ストラテジ')">
         <span>ストラテジ系</span><span class="count" id="cnt-st"></span>
       </button>
-      <button class="cat-btn mn disabled" id="cat-mn" onclick="startVocab('マネジメント')">
+      <button class="cat-btn mn disabled" id="cat-mn" onpointerdown="startVocab('マネジメント')">
         <span>マネジメント系</span><span class="count" id="cnt-mn"></span>
       </button>
-      <button class="cat-btn tc disabled" id="cat-tc" onclick="startVocab('テクノロジ')">
+      <button class="cat-btn tc disabled" id="cat-tc" onpointerdown="startVocab('テクノロジ')">
         <span>テクノロジ系</span><span class="count" id="cnt-tc"></span>
       </button>
     </div>
@@ -126,10 +116,6 @@
   </div>
 
   <div id="screen-vocab" class="screen">
-    <div class="vocab-top">
-      <button class="home-btn" onclick="goHome()">ホームへ戻る</button>
-      <span class="vocab-cat" id="vocab-cat"></span>
-    </div>
     <div class="pool-bar">
       <div class="pool-chip u">未着手<b id="c-u">0</b></div>
       <div class="pool-chip n">まだ<b id="c-n">0</b></div>
@@ -137,7 +123,7 @@
       <div class="pool-chip g">卒業<b id="c-g">0</b></div>
     </div>
     <div id="card-container">
-      <div class="card" id="card" onclick="revealCard()">
+      <div class="card" id="card" onpointerdown="revealCard()">
         <div class="slot slot-word" id="slot-word">
           <span class="txt word-txt" id="word-txt"></span>
           <span class="hint">タップして単語を表示</span>
@@ -150,8 +136,8 @@
       </div>
     </div>
     <div class="controls">
-      <button class="action-btn btn-notyet" id="btn-notyet" disabled onclick="answer(false)">まだ...</button>
-      <button class="action-btn btn-master" id="btn-master" disabled onclick="answer(true)">覚えた！</button>
+      <button class="action-btn btn-notyet" id="btn-notyet" disabled onpointerdown="answer(false)">まだ...</button>
+      <button class="action-btn btn-master" id="btn-master" disabled onpointerdown="answer(true)">覚えた！</button>
     </div>
   </div>
 
@@ -175,28 +161,14 @@ let TERMS = {};
 let progress = {};
 let activeCat = null;
 let batch = [], batchIdx = 0, revealed = false;
-let answeredInSession = 0, gradThisSession = 0;
 
 window.onload = init;
 async function init(){
   document.addEventListener('dblclick', e=>e.preventDefault(), {passive:false});
   progress = load(KEY_VOCAB, {});
-  let msg = "";
   try{
-    const r = await fetch('terms.json', {cache:'no-cache'});
-    if(!r.ok) throw new Error(r.status);
-    TERMS = await r.json();
-    if(!TERMS || typeof TERMS!=='object' || Object.keys(TERMS).length===0){
-      TERMS = {}; msg = "terms.json に単語が入っていません。";
-    }
-  }catch(e){
-    TERMS = {};
-    msg = "単語データ（terms.json）を読み込めませんでした。index.html と同じ場所に terms.json があるか確認し、Webサーバ経由で開いてください。";
-  }
-  if(msg){
-    const el = document.getElementById('load-error');
-    el.textContent = msg; el.classList.add('show');
-  }
+    const r = await fetch('terms.json'); TERMS = await r.json();
+  }catch(e){ TERMS = {}; }
   refreshHome();
 }
 
@@ -251,14 +223,12 @@ function dirOf(pool){
 function startVocab(cat){
   if(catCount(cat)===0) return;
   activeCat = cat;
-  answeredInSession = 0; gradThisSession = 0;
-  document.getElementById('vocab-cat').textContent = cat + "系";
   show('screen-vocab');
-  buildBatch(null);
+  buildBatch();
   renderCard();
 }
 
-function buildBatch(avoidId){
+function buildBatch(){
   batch = []; batchIdx = 0;
   const grouped = {};
   for(const p of [P.UNTOUCHED,P.NOTYET,P.LEARNED,P.GRAD]) grouped[p]=shuffle(idsInPool(p));
@@ -274,10 +244,6 @@ function buildBatch(avoidId){
     take(p, BATCH-batch.length);
   }
   batch = shuffle(batch);
-  if(avoidId && batch.length>1 && batch[0]===avoidId){
-    const j = 1 + ((Math.random()*(batch.length-1))|0);
-    [batch[0],batch[j]] = [batch[j],batch[0]];
-  }
 }
 
 let answerSlot = null;
@@ -295,12 +261,8 @@ function renderCard(){
   slotWord.classList.add('masked');
   slotDef.classList.add('masked');
 
-  const wordEl = document.getElementById('word-txt');
-  const defEl  = document.getElementById('def-txt');
-  wordEl.textContent = t.name;
-  defEl.innerHTML = fmt(t.def);
-  fitText(wordEl, slotWord, 30, 16);
-  fitText(defEl,  slotDef,  21, 13);
+  document.getElementById('word-txt').textContent = t.name;
+  document.getElementById('def-txt').innerHTML  = fmt(t.def);
 
   if(dir==="w2m"){
     slotWord.classList.remove('masked'); answerSlot = slotDef;
@@ -338,7 +300,7 @@ function answer(correct){
     case P.LEARNED:
       if(correct){
         s.count++;
-        if(s.count>=GRAD_COUNT){ s.pool=P.GRAD; s.count=GRAD_COUNT; gradThisSession++; }
+        if(s.count>=GRAD_COUNT){ s.pool=P.GRAD; s.count=GRAD_COUNT; }
       }else{ s.pool=P.NOTYET; s.count=0; }
       break;
     case P.GRAD:
@@ -351,13 +313,8 @@ function answer(correct){
 }
 
 function next(){
-  answeredInSession++;
   batchIdx++;
-  if(answeredInSession % BATCH === 0){
-    const msg = gradThisSession>0 ? `${gradThisSession}語マスター！` : `${answeredInSession}問クリア！`;
-    toast(msg);
-  }
-  if(batchIdx >= batch.length){ buildBatch(batch[batch.length-1]); }
+  if(batchIdx >= batch.length){ buildBatch(); }
   renderCard();
 }
 
@@ -377,14 +334,6 @@ function toast(text){
   toastTimer=setTimeout(()=>el.classList.remove('show'), 1100);
 }
 
-function fitText(el, slot, maxPx, minPx){
-  let size = maxPx;
-  el.style.fontSize = size + "px";
-  while(size > minPx && (el.scrollHeight > slot.clientHeight || el.scrollWidth > slot.clientWidth)){
-    size--;
-    el.style.fontSize = size + "px";
-  }
-}
 function fmt(s){
   const esc=String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   return esc.replace(/\*\*(.+?)\*\*/g,'<b class="em">$1</b>');
